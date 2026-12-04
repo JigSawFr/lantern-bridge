@@ -1,0 +1,62 @@
+# The container image: built for amd64 and arm64, each on a runner of its own
+# architecture, and both are run and checked (the image's HEALTHCHECK turns
+# healthy, it answers the handshake, and does not run as root). Nothing is
+# published from here: the release workflow will do that.
+name: docker
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  image:
+    name: image (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-26.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # sdk/: the Lantern SDK, the dependency (not its own submodules)
+          submodules: true
+      - name: Build
+        run: docker buildx build --platform "${{ matrix.platform }}" --load --tag lantern-bridge:ci .
+      - name: Run it
+        run: |
+          set -eu
+          # The image's own HEALTHCHECK, probed every 2 s instead of every 30 s
+          # Hardened as the README says to run it: it must still work, writing
+          # nowhere but /config
+          docker run --detach --name bridge --publish 8080:8080 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            --health-interval=2s --health-start-period=0s lantern-bridge:ci
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/.well-known/lantern; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8080/.well-known/lantern | grep -q '"uid"'
+          test "$(docker exec bridge id -u)" != 0
+          # A number, not a name: a platform that checks runAsNonRoot can read it
+          test "$(docker image inspect --format '{{.Config.User}}' lantern-bridge:ci)" = 10001:10001
+          docker exec bridge lantern-bridge --version
+          for _ in $(seq 1 30); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' bridge)"
+            [ "$status" = healthy ] && break
+            sleep 1
+          done
+          test "$status" = healthy || { echo "::error::the image's HEALTHCHECK says $status"; exit 1; }
+          docker rm --force bridge
+      - name: Container logs
+        if: failure()
+        run: docker logs bridge || true

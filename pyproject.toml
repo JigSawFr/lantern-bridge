@@ -29,7 +29,17 @@ classifiers = [
 ]
 # The server toolkit does the protocol (routes, pairing, tokens, files, events);
 # the bridge adds the sources. uvicorn runs the FastAPI adapter.
-dependencies = ["lantern-protocol[fastapi]", "uvicorn>=0.30"]
+dependencies = [
+    "httpx>=0.27",
+    "jinja2>=3.1",
+    "lantern-protocol[fastapi]",
+    "nsz>=5.0",
+    "paho-mqtt>=2.1.0",
+    "pycryptodome>=3.20",
+    "tomli-w>=1.2.0",
+    "uvicorn>=0.30",
+    "websockets>=13",
+]
 
 [project.scripts]
 lantern-bridge = "lantern_bridge.__main__:main"
@@ -49,6 +59,8 @@ dev = [
     "mypy>=1.13",
     "ruff>=0.8",
     "httpx>=0.27",
+    "jsonschema>=4.26.0",
+    "referencing>=0.37.0",
 ]
 
 # uv (https://docs.astral.sh/uv/) installs the development environment from
@@ -77,8 +89,8 @@ packages = ["src/lantern_bridge"]
 line-length = 120
 target-version = "py312"
 src = ["src", "tests"]
-# The SDK submodule is checked by its own CI
-extend-exclude = ["sdk"]
+# The submodules are checked by their own CI
+extend-exclude = ["sdk", "library"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PIE", "PT", "RET", "TC", "PL", "S", "BLE", "ASYNC"]
@@ -91,6 +103,11 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "PLR", "B011", "BLE001", "PT018", "PT011"]
+# The site scripts read our own build output and write long HTML lines
+"tools/**" = ["E501", "S314", "PLW0603"]
+"tools/demo_serve.py" = ["S101", "S105"]  # a made-up library and a throwaway password, for the website's screenshots
+# The French texts of the pages are long sentences
+"src/lantern_bridge/admin/i18n.py" = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["lantern_bridge"]
@@ -104,11 +121,18 @@ warn_unreachable = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not conformance'"
+markers = [
+    "conformance: the specification's conformance suite against the running bridge (needs the SDK's own submodules)",
+]
 
 [tool.coverage.run]
 source = ["lantern_bridge"]
 branch = true
+
+[tool.coverage.report]
+# Today's 92 %, rounded down: a drop fails the run instead of going unnoticed
+fail_under = 90
 
 [[tool.mypy.overrides]]
 module = ["uvicorn", "uvicorn.*"]

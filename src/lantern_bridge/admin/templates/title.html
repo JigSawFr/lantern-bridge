@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ title.name }}{% endblock %}
+{% block body %}
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
+<section class="hero tone-{{ title.tone }}">
+  <div class="cover big" aria-hidden="true"><span>{{ title.initials }}</span>{% if has_image %}<img src="/admin/library/{{ title.title_id }}/image/icon" alt="">{% endif %}</div>
+  <div class="about">
+    <h1>{{ title.name }}</h1>
+    <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
+    {% if sheet and (sheet.developer or sheet.publisher or sheet.release) %}
+    <p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release] | select | join(" · ") }}</p>{% endif %}
+    {% if sheet and (sheet.genres or sheet.tags) %}<p class="badges">{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g }}</span>{% endfor %}</p>{% endif %}
+    {% if sheet and sheet.summary %}<p class="muted">{{ sheet.summary }}</p>{% endif %}
+  </div>
+</section>
+
+{% if shots %}
+<section class="shots" aria-label="{{ _('Screenshots') }}">
+  {% for n in range(shots) %}<img src="/admin/library/{{ title.title_id }}/image/shot-{{ n }}" alt="" loading="lazy">{% endfor %}
+</section>
+{% endif %}
+
+{% if atlas %}
+<section class="card atlas">
+  <h2>{{ _("From Atlas") }}</h2>
+  <dl>
+    {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
+    {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
+    {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
+    {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.genres | join(", ") }}</dd>{% endif %}
+    {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
+    {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating }} % {{ _("positive") }}</dd>{% endif %}
+  </dl>
+  <p class="dim small">{{ _("Open data by Atlas (CC0), from Wikidata and Steam.") }} <a href="https://atlas.boreale.dev" rel="noreferrer">atlas.boreale.dev</a></p>
+</section>
+{% endif %}
+
+<section class="cards facts">
+  <div class="tile"><span class="n">{{ title.count("base") }}</span><span class="what">{{ _("games") }}</span></div>
+  <div class="tile"><span class="n">{{ title.count("update") }}</span><span class="what">{{ _("updates") }}</span></div>
+  <div class="tile"><span class="n">{{ title.count("dlc") }}</span><span class="what">DLC</span></div>
+  <div class="tile"><span class="n small">{{ title.size | size }}</span><span class="what">{{ title.sources | join(", ") }}</span></div>
+</section>
+
+<form method="post" action="/admin/library/{{ title.title_id }}/rehash" class="row actions"{% if title.pending %} data-watch-pending{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="ghost" data-confirm="{{ _('The title leaves the library until its files are hashed.') }}">{{ _("Hash all again") }}</button>
+  {% if title.pending %}<span class="pill wait">{{ title.pending }} {{ _("waiting") }}</span>{% endif %}
+</form>
+
+{% if issues %}
+<section class="card check">
+  <h2>{{ _("Things to check") }} <span class="pill wait">{{ issues | length }}</span></h2>
+  <ul class="assoc">
+    {% for i in issues %}
+    <li><span>{{ {"same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</span>
+      <span class="dim small">{{ i.detail }}{% if i.served %} · {{ _("Served:") }} {{ i.served }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="dim small">{{ _("Nothing is changed here: the files stay where they are.") }}</p>
+</section>
+{% endif %}
+
+{% for kind, label in [("base", _("Game")), ("update", _("Updates")), ("dlc", "DLC")] %}
+{% set rows = title.files | selectattr("type", "equalto", kind) | sort(attribute="version", reverse=True) | list %}
+{% if rows %}
+<section class="card kindbox kind-{{ kind }}" id="{{ kind }}">
+  <h2>{{ label }} <span class="pill">{{ rows | length }}</span></h2>
+  <ul class="filelist">
+    {% for f in rows %}
+    <li class="filerow">
+      <div class="fmain">
+        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}v{{ f.version }}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
+        <span class="dim small fname"><code>{{ f.name }}</code></span>
+      </div>
+      <div class="fmeta">
+        <span class="badge">{{ f.format | upper }}</span>
+        <span>{{ f.size | size }}</span>
+        <span class="dim">{{ f.source }}</span>
+        {% if f.sha256 %}<span class="pill ok">{{ _("hashed") }}</span>{% else %}<span class="pill wait">{{ _("waiting") }}</span>{% endif %}
+      </div>
+      {% if f.source in open_folders %}<div class="factions">
+        {% set conv = conversions.get(f.format) %}
+        {% if conv and compress_status == "ready" %}<details class="convert"><summary>{{ _("Convert…") }}</summary>
+          <form method="post" action="/admin/library/{{ title.title_id }}/convert" class="stack"{% set hint0 = hints.get(f.source ~ "/" ~ f.path) %}{% if hint0 %} data-estimates='{{ hint0.table | tojson }}'{% endif %}>
+            <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}">
+            {% if conv[1] == "compress" %}<label>{{ _("Compression level") }} <select name="level">{% for n in (3, 10, 18, 22) %}<option value="{{ n }}"{% if n == 18 %} selected{% endif %}>{{ n }}{% if n == 3 %} · {{ _("fast") }}{% elif n == 18 %} · {{ _("default") }}{% elif n == 22 %} · {{ _("smallest") }}{% endif %}</option>{% endfor %}</select></label>
+            <label>{{ _("Mode") }} <select name="mode"><option value="solid">{{ _("Solid: the smallest file") }}</option><option value="block">{{ _("Block: can be read without decompressing") }}</option></select></label>{% endif %}
+            {% set hint = hints.get(f.source ~ "/" ~ f.path) %}{% if hint %}<p class="dim small estimate" data-note-measured="{{ _('from your earlier conversions') }}" data-note-typical="{{ _('a typical figure: it varies a lot with the game') }}">{{ _("Estimated result") }}: <strong data-estimate>{{ hint.default.text }}</strong> <span data-estimate-note>{{ _('from your earlier conversions') if hint.default.measured else _('a typical figure: it varies a lot with the game') }}</span></p>{% endif %}
+            <label class="check"><input type="checkbox" name="delete"> {{ _("Delete the original afterwards, once the result is checked") }}</label>
+            <button>{{ _("Compress to {format}", format=conv[0] | upper) if conv[1] == "compress" else _("Decompress to {format}", format=conv[0] | upper) }}</button>
+          </form></details>{% endif %}
+        <form method="post" action="/admin/library/{{ title.title_id }}/delete"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="danger small" data-confirm="{{ _('Delete this file from the disk? This cannot be undone.') }}">{{ _("Delete") }}</button></form>
+      </div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endfor %}
+
+{% if cheats %}
+<section class="card kindbox kind-cheats" id="cheats">
+  <h2>{{ _("Cheats") }} <span class="pill">{{ cheats | length }}</span></h2>
+  <ul class="filelist">
+    {% for c in cheats %}
+    <li class="filerow">
+      <div class="fmain"><strong>{{ _("Build") }} <code>{{ c.build_id or "–" }}</code></strong>{% if c.note %}<span class="dim small">{{ c.note }}</span>{% endif %}</div>
+      <div class="fmeta"><span>{{ c.size | size }}</span><span class="dim">{{ c.source or "–" }}</span><span class="dim">{{ c.updated or "–" }}</span></div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if open_folders and compress_status != "ready" %}<p class="dim small" id="compress-note">{{ _("Compression needs the nsz tool and your own prod.keys in the configuration folder.") }} {{ _("The nsz tool is not installed.") if compress_status == "no_tool" else _("No prod.keys in the configuration folder.") }}</p>{% endif %}
+
+<details class="fold" id="files">
+<summary>{{ _("Files") }} <span class="pill">{{ title.files | length }}</span></summary>
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>SHA-256</th><th>{{ _("Hashed in") }}</th><th>{{ _("Served") }}</th><th></th></tr></thead>
+  <tbody>
+  {% for f in title.files %}
+  <tr>
+    <td><code>{{ f.name }}</code></td><td>{{ f.source }}</td><td>{{ f.size | size }}</td>
+    <td>{% if f.sha256 %}<code title="{{ f.sha256 }}">{{ f.sha256[:16] }}…</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}<span class="dim">{{ _("waiting") }}</span>{% endif %}</td>
+    <td>{% set t = timings.get((f.source, f.path)) %}{% if t %}{{ "%.1f"|format(t[0]) }} s{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}{% else %}–{% endif %}</td>
+    <td>{% if f.served %}<span class="pill ok">{{ _("yes") }}</span>{% elif f.sha256 %}<span class="pill">{{ _("a copy serves it") }}</span>{% else %}–{% endif %}</td>
+    <td><form method="post" action="/admin/library/{{ title.title_id }}/rehash"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="ghost small" data-confirm="{{ _('Hash this file again?') }}">{{ _("Hash again") }}</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+</details>
+{% endblock %}

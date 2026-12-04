@@ -1,18 +1,125 @@
 """The web application: the SDK's LanternApp behind its FastAPI adapter.
 
 The protocol (routes, pairing, tokens, files, events) is the toolkit's; the
-bridge brings the library it serves. For now that library is an empty one:
-the sources come in the following pull requests."""
+bridge brings the library it serves: the hashed files of its sources, and
+its accounts, kept in the state directory.
+"""
 
 from __future__ import annotations
 
-from fastapi import FastAPI
-from lantern.server import LanternApp, MemoryLibrary
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from lantern.server import LanternApp, SqliteAccounts
 from lantern.server.fastapi import include
 
+from lantern_bridge import health
+from lantern_bridge.admin import Admin, mount
+from lantern_bridge.admin.auth import AdminStore
+from lantern_bridge.admin.i18n import translator
+from lantern_bridge.compress import Compressor
+from lantern_bridge.config import Config
+from lantern_bridge.logs import LogRing, install
+from lantern_bridge.metrics import render
+from lantern_bridge.reload import Reloadable
+from lantern_bridge.runtime import Runtime
+from lantern_bridge.traffic import TrafficMiddleware
+from lantern_bridge.upstream import BridgeLibrary
 
-def make_app(*, name: str, uid: str) -> FastAPI:
-    """A Lantern server called `name`, whose `uid` is a random UUID (version 4 or 7) that never changes."""
+
+def make_app(
+    config: Config, state_dir: Path, *, run: bool = True, json_logs: bool = False, config_path: Path | None = None
+) -> Reloadable:
+    """A Lantern server for `config`; its state (index, accounts) lives in `state_dir`.
+
+    `config_path` is the file the settings pages write (by default `config.toml` in `state_dir`). The server it
+    returns builds a new one from that file when the settings change (see `reload.py`), with no restart.
+    `run=False` leaves the background pass off (tests call `app.state.runtime.cycle()`).
+    """
+    state_dir.mkdir(parents=True, exist_ok=True)
+    path = config_path or state_dir / "config.toml"
+    ring = LogRing()
+    install(ring, json_lines=json_logs)
+    store = AdminStore(state_dir / "admin.json")
+    if store.setup_code() is not None:
+        logging.getLogger("lantern_bridge.admin").warning(
+            "no administrator yet: open /admin/ and enter the setup code %s", store.setup_code()
+        )
+    compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
+    return Reloadable(
+        lambda cfg, shell: _build(cfg, state_dir, path, (store, ring, compressor), shell), config, path, run=run
+    )
+
+
+def _build(
+    config: Config,
+    state_dir: Path,
+    config_path: Path,
+    shared: tuple[AdminStore, LogRing, Compressor],
+    shell: Reloadable,
+) -> FastAPI:
+    """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the administrator's
+    sessions, the recent log and the compression jobs."""
+    store, ring, compressor = shared
+    library = BridgeLibrary(base="/api/lantern")
+    runtime = Runtime(config, state_dir, library)
+    accounts = SqliteAccounts(state_dir / "accounts.sqlite3")
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
-    include(app, LanternApp(MemoryLibrary(base="/api/lantern"), uid=uid, name=name))
+    app.state.runtime = runtime
+    app.state.accounts = accounts
+    app.state.compressor = compressor
+    runtime.compressor = compressor
+    compressor.attach(runtime)
+    lantern = LanternApp(
+        library,
+        uid=config.uid,
+        name=config.name,
+        accounts=accounts,
+        public=config.public,
+        saves=runtime.saves,
+        encrypted_saves=False,  # the AeroFoil keeps plain zip archives
+        requests=runtime.requests,
+    )
+    runtime.answer_request = lantern.answer_request
+    runtime.push.translate = lambda lang, text: translator(lang)(text)  # a push speaks the language of its device
+    include(app, lantern)
+
+    def identify(token: str) -> tuple[str, str] | None:
+        device = accounts.device_of(token)
+        return (device.id, f"{device.device} · {device.user}") if device is not None else None
+
+    runtime.traffic.identify = identify
+    app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
+    app.state.admin = store
+    app.state.logs = ring
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> JSONResponse:
+        """The whole status and nothing else: 200 when the bridge does its job (a warning included), 503 when not."""
+        status = health.overall(health.run(runtime))
+        return JSONResponse({"status": status}, status_code=503 if status == health.FAIL else 200)
+
+    pages = Admin(config, runtime, lantern, ring, store, config_path=config_path)
+    pages.reloader = shell
+    app.state.admin_pages = pages
+    mount(app, pages)
+
+    @app.get("/", include_in_schema=False)
+    async def home(request: Request) -> Response:
+        """A page for a browser; any other client (a console's app included) keeps the plain 404 it always had."""
+        if "text/html" not in request.headers.get("accept", ""):
+            raise HTTPException(404)
+        return pages.home(request, health.overall(health.run(runtime)))
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics_page(request: Request) -> Response:
+        """The figures for a monitoring tool: off unless the settings say so, and for the local network only."""
+        if not config.metrics:
+            raise HTTPException(404)
+        if not pages.reachable(request):
+            raise HTTPException(403)
+        return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
+
     return app

@@ -2,8 +2,7 @@
 # pull request up to date from the Conventional Commits: CHANGELOG.md and the
 # version in src/lantern_bridge/_version.py (release-please-config.json).
 # Merging it creates the vX.Y.Z tag and the GitHub release. The packages and
-# the image are built, attested and published by a release workflow that
-# comes with the first release.
+# the image are built, attested and published by release.yml (RELEASING.md).
 name: release-please
 
 on:
@@ -33,6 +32,10 @@ jobs:
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # What release-please does: the release commit and tag, its pull request, its labels
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         if: vars.RELEASE_APP_ID != ''
         with:
