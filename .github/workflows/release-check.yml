@@ -91,24 +91,6 @@ jobs:
           done
           if ! cmp "$RUNNER_TEMP/digest-1" "$RUNNER_TEMP/digest-2"; then
             echo "::error::the image is not the same bytes when built again"
-            for n in 1 2; do
-              mkdir "$RUNNER_TEMP/o$n"; tar -xf "$RUNNER_TEMP/image-$n.tar" -C "$RUNNER_TEMP/o$n"
-              m=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/o$n/index.json" | sed 's/sha256://')
-              for l in $(jq -r '.layers[].digest' "$RUNNER_TEMP/o$n/blobs/sha256/$m" | sed 's/sha256://'); do
-                echo "== $n $l"; tar -tvzf "$RUNNER_TEMP/o$n/blobs/sha256/$l" 2>/dev/null || tar -tvf "$RUNNER_TEMP/o$n/blobs/sha256/$l"
-              done > "$RUNNER_TEMP/list-$n"
-            done
-            m1=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/o1/index.json" | sed 's/sha256://')
-            m2=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/o2/index.json" | sed 's/sha256://')
-            paste <(jq -r '.layers[].digest' "$RUNNER_TEMP/o1/blobs/sha256/$m1") <(jq -r '.layers[].digest' "$RUNNER_TEMP/o2/blobs/sha256/$m2") | while read -r a b; do
-              [ "$a" = "$b" ] && continue
-              a=${a#sha256:}; b=${b#sha256:}
-              mkdir -p "$RUNNER_TEMP/y1" "$RUNNER_TEMP/y2"
-              tar -xf "$RUNNER_TEMP/o1/blobs/sha256/$a" -C "$RUNNER_TEMP/y1" 2>/dev/null || tar -xzf "$RUNNER_TEMP/o1/blobs/sha256/$a" -C "$RUNNER_TEMP/y1"
-              tar -xf "$RUNNER_TEMP/o2/blobs/sha256/$b" -C "$RUNNER_TEMP/y2" 2>/dev/null || tar -xzf "$RUNNER_TEMP/o2/blobs/sha256/$b" -C "$RUNNER_TEMP/y2"
-              diff -rq "$RUNNER_TEMP/y1" "$RUNNER_TEMP/y2" | head -20
-              for f in $(diff -rq "$RUNNER_TEMP/y1" "$RUNNER_TEMP/y2" | sed -n 's/^Files \(.*\) and .* differ$/\1/p' | head -3); do echo "--- $f"; cmp -l "$f" "${f/y1/y2}" | head -3; tar -tvf "$f" 2>/dev/null | head -4; done
-            done
             exit 1
           fi
           { echo '```'; echo "image (linux/amd64): $(cat "$RUNNER_TEMP/digest-1")"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
