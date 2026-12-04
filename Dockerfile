@@ -30,8 +30,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && find /opt/venv -name RECORD -exec sed -i '/uv_cache\.json/d' {} +
 
 FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
-# The run needs neither pip nor the GUI and teaching modules
-RUN addgroup -S -g 10001 bridge \
+# The base image is rebuilt less often than Alpine publishes fixes: apply them
+# here (drop this once the pinned digest carries them); the run needs neither
+# pip nor the GUI and teaching modules
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 bridge \
     && adduser -S -u 10001 -G bridge -h /config -H bridge \
     && mkdir /config && chown bridge:bridge /config \
     && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.13/ensurepip \
