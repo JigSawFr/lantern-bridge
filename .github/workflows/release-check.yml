@@ -98,7 +98,13 @@ jobs:
                 echo "== $n $l"; tar -tvzf "$RUNNER_TEMP/o$n/blobs/sha256/$l" 2>/dev/null || tar -tvf "$RUNNER_TEMP/o$n/blobs/sha256/$l"
               done > "$RUNNER_TEMP/list-$n"
             done
-            diff "$RUNNER_TEMP/list-1" "$RUNNER_TEMP/list-2" | head -40 || true
+            for n in 1 2; do
+              m=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/o$n/index.json" | sed 's/sha256://')
+              l=$(jq -r '.layers[]|select(.size<2000000)|.digest' "$RUNNER_TEMP/o$n/blobs/sha256/$m" | sed 's/sha256://' | sed -n 1,40p)
+              for x in $l; do mkdir -p "$RUNNER_TEMP/x$n/$x"; tar -xf "$RUNNER_TEMP/o$n/blobs/sha256/$x" -C "$RUNNER_TEMP/x$n/$x" 2>/dev/null || tar -xzf "$RUNNER_TEMP/o$n/blobs/sha256/$x" -C "$RUNNER_TEMP/x$n/$x"; done
+            done
+            for d in "$RUNNER_TEMP"/x1/*; do b=$(basename "$d"); [ -d "$RUNNER_TEMP/x2/$b" ] && diff -rq "$d" "$RUNNER_TEMP/x2/$b" | head; done
+            for f in lib/apk/db/scripts.tar lib/apk/db/installed; do for d in "$RUNNER_TEMP"/x1/*; do b=$(basename "$d"); [ -f "$d/$f" ] && [ -f "$RUNNER_TEMP/x2/$b/$f" ] && ! cmp -s "$d/$f" "$RUNNER_TEMP/x2/$b/$f" && { echo "DIFF $f"; cmp -l "$d/$f" "$RUNNER_TEMP/x2/$b/$f" | head -5; tar -tvf "$d/$f" | head -5; tar -tvf "$RUNNER_TEMP/x2/$b/$f" | head -5; }; done; done
             exit 1
           fi
           { echo '```'; echo "image (linux/amd64): $(cat "$RUNNER_TEMP/digest-1")"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
