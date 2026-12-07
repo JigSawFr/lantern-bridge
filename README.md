@@ -2,17 +2,18 @@
 
 <img src=".github/readme/banner.png" alt="Lantern Bridge" width="100%">
 
-### Your Ownfoil, AeroFoil or Tinfoil library, spoken in Lantern
+### Lantern Bridge — Present your game libraries to Lantern.
 
-**Ownfoil · AeroFoil · Tinfoil shops · Plain folders**
+**Lantern · Ownfoil · AeroFoil · Tinfoil**
 
 [![ci](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml)
-[![Lantern draft 0.11](https://img.shields.io/badge/Lantern-draft%200.11-blue.svg)](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme)
+[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#-releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
 
+[**Documentation**](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
 [**Specification**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
 [**SDK**](https://github.com/JigSawFr/lantern-sdk) ·
-[**Features**](#-what-it-will-do) ·
+[**Features**](#-features) ·
 [**Quick&nbsp;start**](#-quick-start) ·
 [**Releases**](#-releases)
 
@@ -23,9 +24,9 @@
 A gateway that presents a library which does not speak [Lantern](https://github.com/JigSawFr/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/JigSawFr/lantern-sdk)'s Python server toolkit.
 
 > [!WARNING]
-> **Under construction, nothing released yet.** The repository holds its foundations (packaging, checks, governance) and `lantern-bridge serve`, which runs the SDK's server over an empty library. The sources, the web interface and the image come in the following pull requests, and follow the latest draft of the specification (0.11) until 1.0.
+> **Coming soon.** Nothing is released yet: the bridge runs from a checkout (see [Development](#-development)) and the image is not published. It follows the latest draft of the specification until 1.0.
 
-## ✨ What it will do
+## ✨ Features
 
 - 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) and AeroFoil (saves, cheats, requests, content rating), several at once, merged by SHA-256.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
@@ -261,7 +262,11 @@ services:
 
 ## 📦 Releases
 
-Nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/JigSawFr/lantern-bridge/releases).
+Coming soon: nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/JigSawFr/lantern-bridge/releases).
+
+## 📖 Documentation
+
+The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages; the details above live in this README until they move to `docs/`. The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
 
 ## 🤝 Contributing
 
