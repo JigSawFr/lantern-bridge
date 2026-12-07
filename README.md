@@ -6,13 +6,13 @@
 
 **Lantern · Ownfoil · AeroFoil · Tinfoil**
 
-[![ci](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml)
+[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
 [![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#-releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
 
 [**Documentation**](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
 [**Specification**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
-[**SDK**](https://github.com/JigSawFr/lantern-sdk) ·
+[**SDK**](https://github.com/boreale-labs/lantern-sdk) ·
 [**Features**](#-features) ·
 [**Quick&nbsp;start**](#-quick-start) ·
 [**Releases**](#-releases)
@@ -21,7 +21,7 @@
 
 ---
 
-A gateway that presents a library which does not speak [Lantern](https://github.com/JigSawFr/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/JigSawFr/lantern-sdk)'s Python server toolkit.
+A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
 
 > [!WARNING]
 > **Coming soon.** Nothing is released yet: the bridge runs from a checkout (see [Development](#-development)) and the image is not published. It follows the latest draft of the specification until 1.0.
@@ -40,7 +40,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 Nothing is released yet, so the bridge runs from a checkout (Python 3.12 or later, [uv](https://docs.astral.sh/uv/)). It serves the Switch packages of the folders you list in `config.toml` (created on the first run, with the server's uid), once they are hashed; any Lantern client, or `curl`, can shake hands with it:
 
 ```sh
-git clone --recurse-submodules https://github.com/JigSawFr/lantern-bridge
+git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge
 cd lantern-bridge && uv sync
 uv run lantern-bridge serve --port 8080
 curl http://127.0.0.1:8080/.well-known/lantern
@@ -160,7 +160,7 @@ What an administrator types is trusted: a source's address, the webhook and the 
 
 **Atlas.** By default (`atlas = true`) the bridge fetches one public file once a day, [Atlas](https://atlas.boreale.dev)'s `platforms/switch/games.json` (CC0: names, developers, publishers, genres, series and modes from Wikidata, Steam's rating), from `raw.githubusercontent.com`, keeps it in its state directory (`atlas.json`) and uses it to fill in the genres, developer and publisher a source leaves empty. Nothing about your library is sent: it is a plain `GET`. Set `atlas = false` (or untick it in the settings) and the bridge contacts nothing outside your sources.
 
-**MQTT.** Give the bridge a broker (*Settings › MQTT broker*, or a `[mqtt]` table: `host`, `port`, `user`, `password_env`, `prefix`, `tls`) and it publishes under `<prefix>/<uid>` (`lantern-bridge` unless you change it): `state`, a retained JSON document of `schema` 1 every 30 seconds (status and checks, titles, files hashed and waiting, traffic, each source up or not; no path and no name of a device), `problems` (how many checks are not good), `event` (one JSON line per journal entry as it happens, not retained: no path, no title), and `availability` (`online`, and `offline` as its last will). An order on `order/rescan` reads every source again now. Home Assistant's [Boréale integration](https://github.com/JigSawFr/boreale-ha) reads these topics.
+**MQTT.** Give the bridge a broker (*Settings › MQTT broker*, or a `[mqtt]` table: `host`, `port`, `user`, `password_env`, `prefix`, `tls`) and it publishes under `<prefix>/<uid>` (`lantern-bridge` unless you change it): `state`, a retained JSON document of `schema` 1 every 30 seconds (status and checks, titles, files hashed and waiting, traffic, each source up or not; no path and no name of a device), `problems` (how many checks are not good), `event` (one JSON line per journal entry as it happens, not retained: no path, no title), and `availability` (`online`, and `offline` as its last will). An order on `order/rescan` reads every source again now. Home Assistant's [Boréale integration](https://github.com/boreale-labs/boreale-ha) reads these topics.
 
 **Webhook.** Set an address in *Settings* (or `webhook` in `config.toml`) and the bridge sends it one POST of JSON when scans found changes, at most every ten seconds: `schema` 1, `event` `scan`, the bridge (id, name, version) and, per source, how many files were `added`, `changed` or `removed`. No path and no title. A call that fails is logged and not repeated. A secret the receiver wants goes in the address's path (no credentials in the address).
 
@@ -262,7 +262,7 @@ services:
 
 ## 📦 Releases
 
-Coming soon: nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/JigSawFr/lantern-bridge/releases).
+Coming soon: nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/boreale-labs/lantern-bridge/releases).
 
 ## 📖 Documentation
 
@@ -272,12 +272,12 @@ The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&
 
 [CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
-Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/JigSawFr/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
+Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
 
 ## 🧑‍💻 Development
 
 ```sh
-git clone --recurse-submodules https://github.com/JigSawFr/lantern-bridge   # sdk/ is the Lantern SDK
+git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge   # sdk/ is the Lantern SDK
 uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
@@ -290,7 +290,7 @@ Python 3.12 or later. The Lantern SDK is the `sdk/` submodule, fixed on a commit
 
 ## 🧭 How it's made
 
-[![Human-led, AI-assisted](https://raw.githubusercontent.com/JigSawFr/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
+[![Human-led, AI-assisted](https://raw.githubusercontent.com/boreale-labs/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
 
 Lantern Bridge is built by [JigSawFr](https://github.com/JigSawFr), a full-stack
 engineer who has shipped production software for years, with AI coding
