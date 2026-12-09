@@ -22,15 +22,24 @@ IGNORED_LIMIT = 500
 _PACKAGE_SUFFIXES = (".nsp", ".nsz", ".xci", ".xcz")
 
 
-def scan_packages(root: Path, ignored: list[tuple[str, int]] | None = None) -> Iterator[Entry]:
+def scan_packages(
+    root: Path,
+    ignored: list[tuple[str, int]] | None = None,
+    nups: list[tuple[str, int, int]] | None = None,
+) -> Iterator[Entry]:
     """The Switch packages under ``root`` the names identify, with their queue priority.
 
     Other files are not hashed: nothing would list them. A package the name does not identify is appended to
-    `ignored` as (path, size) when that list is given.
+    `ignored` as (path, size) when that list is given. A ``.nup`` (decrypted dumps for emulators, no console installs
+    them) is never a package of the library: it is appended to `nups` as (path, size, mtime_ns) when that list is given.
     """
     for entry in scan(root):
         if WORK in entry.path:
             continue  # a conversion in progress: its half-written file is not a package yet
+        if entry.path.lower().endswith(".nup"):
+            if nups is not None and len(nups) < IGNORED_LIMIT:
+                nups.append((entry.path, entry.size, entry.mtime_ns))
+            continue
         identity = identify(entry.path)
         if identity is not None:
             yield Entry(entry.path, entry.size, entry.mtime_ns, identity.priority)
