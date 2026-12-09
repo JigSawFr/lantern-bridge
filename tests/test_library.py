@@ -182,6 +182,24 @@ def test_a_package_the_name_does_not_identify_is_listed_as_ignored(tmp_path: Pat
     assert _client(tmp_path).get("/admin/library/ignored").status_code == 303  # signed out: sent to the login
 
 
+def test_a_nup_is_listed_with_its_console_and_never_served(tmp_path: Path) -> None:
+    from test_nup import make_nup
+
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    (games / "Two.nup").write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)], name="Moon Garden"))
+    (games / "One.nup").write_bytes(make_nup([(0x0100BBBB00000000, 0, 0)], name="Sun Garden"))
+    (games / "Broken.nup").write_bytes(b"not a nup")
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.cycle(batch=5)
+    assert "3 NUP files" in client.get("/admin/library").text
+    page = client.get("/admin/library/nup").text
+    assert "Moon Garden" in page and "Switch 2" in page and "Sun Garden" in page and "Switch 1" in page
+    assert "Not a valid NUP file" in page
+    assert runtime.index.hashed() == []  # never hashed, so never an app
+    assert _client(tmp_path).get("/admin/library/nup").status_code == 303
+
+
 def test_duplicates_and_orphans_are_pointed_out(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     games = tmp_path / "games"

@@ -1284,6 +1284,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
         files = [(source, path, size) for source, found in admin.runtime.stats.ignored.items() for path, size in found]
         return admin.page(request, "ignored.html", session, active="library", files=sorted(files))
 
+    @router.get("/library/nup")
+    async def nup_files(request: Request) -> Response:
+        """The ``.nup`` files of the folders: recognised and described, never served."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        files = sorted(
+            (source, path, size, info)
+            for source, found in admin.runtime.stats.nups.items()
+            for path, size, info in found
+        )
+        return admin.page(request, "nup.html", session, active="library", files=files)
+
     @router.get("/library/{title_id}/image/{kind}")
     async def title_image(title_id: str, kind: str, request: Request) -> Response:
         """An image of a title's sheet (icon, banner or shot-N), read from what the library serves."""
@@ -1357,6 +1370,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             genres=catalog.genres(),
             icons=icons_of(t.title_id for t in found.titles),
             ignored=sum(len(v) for v in admin.runtime.stats.ignored.values()),
+            nups=sum(len(v) for v in admin.runtime.stats.nups.values()),
             issues=sum(len(v) for v in flagged.values()),
             flagged=flagged.keys(),
             sources=[s.id for s in admin.config.sources],
