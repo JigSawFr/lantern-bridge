@@ -359,3 +359,25 @@ def test_the_title_page_is_a_sheet_with_a_box_for_the_game_its_updates_dlc_and_c
     assert '<details class="fold" id="files">' in page and "SHA-256" in page  # the technical table stays, folded
     zebra = client.get("/admin/library/0100BBBB00000000").text
     assert 'id="base"' in zebra and 'id="update"' not in zebra and 'id="cheats"' not in zebra  # no empty box
+
+
+def test_each_title_has_a_console_that_the_library_can_be_narrowed_to(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    (games / BASE).write_bytes(b"base")
+    (games / "Mario Karting [0400AAAA00000000][v0].nsz").write_bytes(b"two")
+    (games / "Mario Karting Pack [0400AAAA00001001][v0].xci").write_bytes(b"pack")
+    (games / "Odd [0200AAAA00000000][v0].nsp").write_bytes(b"odd")
+    client.app.state.runtime.cycle(batch=50)  # type: ignore[attr-defined]
+    catalog = _catalog(client)
+    assert catalog.titles["0100AAAA00000000"].console == "switch1"
+    assert catalog.titles["0400AAAA00000000"].console == "switch2"  # its DLC is grouped under it
+    assert catalog.titles["0200AAAA00000000"].console is None
+    assert catalog.consoles() == {"switch1": 1, "switch2": 1}
+    assert [t.name for t in search(catalog, console="switch2").titles] == ["Mario Karting"]
+    assert search(catalog, console="nonsense").total == 3  # an unknown value is no filter
+    page = client.get("/admin/library?console=switch2").text
+    assert "Mario Karting" in page and "Aurora Quest" not in page and "Switch 2" in page
+    document = client.get("/admin/library/export?console=switch2").json()
+    assert [t["console"] for t in document["titles"]] == ["switch2"] and document["schema"] == 1
+    assert "switch2" in client.get("/admin/library/export?format=csv&console=switch2").text

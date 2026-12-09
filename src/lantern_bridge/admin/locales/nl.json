@@ -686,6 +686,7 @@
  "Sign-in refused": "Aanmelden geweigerd",
  "NUP files": "NUP-bestanden",
  "Decrypted dumps for emulators. No console installs them and Lantern has no format for them, so the bridge only lists them here and never serves them. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Ontsleutelde dumps voor emulators. Geen console installeert ze en Lantern heeft er geen formaat voor: de bridge toont ze alleen hier en serveert ze nooit. De console wordt afgeleid uit de titel-id (01… Switch 1, 04… Switch 2).",
+ "All consoles": "Alle consoles",
  "Console": "Console",
  "Contents": "Inhoud",
  "Not a valid NUP file": "Geen geldig NUP-bestand",

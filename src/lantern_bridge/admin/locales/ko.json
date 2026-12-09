@@ -686,6 +686,7 @@
  "Sign-in refused": "로그인이 거부되었습니다",
  "NUP files": "NUP 파일",
  "Decrypted dumps for emulators. No console installs them and Lantern has no format for them, so the bridge only lists them here and never serves them. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "에뮬레이터용 복호화된 덤프입니다. 어떤 콘솔도 설치할 수 없고 Lantern에도 해당 형식이 없어서, 브리지는 여기에 목록만 보여 주고 제공하지 않습니다. 콘솔은 타이틀 ID로 추정합니다(01… Switch 1, 04… Switch 2).",
+ "All consoles": "모든 콘솔",
  "Console": "콘솔",
  "Contents": "내용",
  "Not a valid NUP file": "올바른 NUP 파일이 아닙니다",

@@ -1220,7 +1220,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         ids = [i.strip().upper() for i in q.get("ids", "").split(",") if i.strip()][:_BULK]
         if ids:
             return [catalog.titles[i] for i in ids if i in catalog.titles]
-        if not any(q.get(k) for k in ("q", "type", "source", "state", "genre")):
+        if not any(q.get(k) for k in ("q", "type", "source", "state", "genre", "console")):
             return None
         return search(
             catalog,
@@ -1230,6 +1230,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             source=q.get("source", ""),
             state=q.get("state", ""),
             genre=q.get("genre", ""),
+            console=q.get("console", ""),
             with_cheats=cheats_of(catalog),
             per_page=10**9,
         ).titles
@@ -1349,6 +1350,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             source=q.get("source", ""),
             state=q.get("state", ""),
             genre=q.get("genre", ""),
+            console=q.get("console", ""),
             with_cheats=cheats,
             sort=q.get("sort", "name"),
             descending={"asc": False, "desc": True}.get(q.get("dir", "")),
@@ -1368,13 +1370,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             counts={**catalog.counts(), "cheats": len(cheats)},
             cheats=cheats,
             genres=catalog.genres(),
+            consoles=catalog.consoles(),
             icons=icons_of(t.title_id for t in found.titles),
             ignored=sum(len(v) for v in admin.runtime.stats.ignored.values()),
             nups=sum(len(v) for v in admin.runtime.stats.nups.values()),
             issues=sum(len(v) for v in flagged.values()),
             flagged=flagged.keys(),
             sources=[s.id for s in admin.config.sources],
-            f={k: q.get(k, "") for k in ("q", "type", "source", "state", "genre", "sort", "dir", "view")},
+            f={k: q.get(k, "") for k in ("q", "type", "source", "state", "genre", "console", "sort", "dir", "view")},
         )
 
     @router.post("/library/rehash")

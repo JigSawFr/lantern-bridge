@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
 
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of, identify
 from lantern_bridge.library import Projection
 
 TYPES = ("base", "update", "dlc")
+#: The consoles the library can be narrowed to (see `identify.console_of`).
+CONSOLES = (SWITCH_1, SWITCH_2)
 #: What else the library can be narrowed to: the titles that have cheats (they come from an AeroFoil).
 CHEATS = "cheats"
 
@@ -46,6 +48,10 @@ class TitleInfo:
     name: str
     files: list[FileInfo] = field(default_factory=list)
     genres: list[str] = field(default_factory=list)
+
+    @property
+    def console(self) -> str | None:
+        return console_of(self.title_id)
 
     @property
     def types(self) -> set[str]:
@@ -119,6 +125,7 @@ class Catalog:
                 {
                     "title_id": t.title_id,
                     "name": t.name,
+                    "console": t.console,
                     "genres": t.genres,
                     "files": [
                         {
@@ -146,7 +153,7 @@ class Catalog:
         for t in sorted(self.titles.values() if titles is None else titles, key=_by_name):
             for f in t.files:
                 row = (t.title_id, t.name, f.type, f.app_id, f.version, f.format, f.size, f.sha256, f.source)
-                writer.writerow([*(_cell(v) for v in row), _cell(f.path.rsplit("#", 1)[-1])])
+                writer.writerow([*(_cell(v) for v in row), _cell(f.path.rsplit("#", 1)[-1]), t.console or ""])
         return out.getvalue()
 
     def flagged(self) -> dict[str, list[Issue]]:
@@ -187,6 +194,10 @@ class Catalog:
                 )
         return sorted(found, key=lambda i: (KINDS.index(i.kind), i.name.lower()))
 
+    def consoles(self) -> dict[str, int]:
+        """How many titles each console has."""
+        return {c: sum(1 for t in self.titles.values() if t.console == c) for c in CONSOLES}
+
     def genres(self) -> list[str]:
         """Every genre a title of the library has, in alphabetical order."""
         return sorted({g for t in self.titles.values() for g in t.genres})
@@ -201,7 +212,19 @@ class Catalog:
 
 #: The version of the exported document (see Catalog.export).
 EXPORT_SCHEMA = 1
-_CSV_COLUMNS = ("title_id", "title", "type", "app_id", "version", "format", "size", "sha256", "source", "path")
+_CSV_COLUMNS = (
+    "title_id",
+    "title",
+    "type",
+    "app_id",
+    "version",
+    "format",
+    "size",
+    "sha256",
+    "source",
+    "path",
+    "console",
+)
 
 
 def _cell(value: object) -> str:
@@ -292,6 +315,7 @@ def search(
     source: str = "",
     state: str = "",
     genre: str = "",
+    console: str = "",
     sort: str = "name",
     descending: bool | None = None,
     page: int = 1,
@@ -314,6 +338,8 @@ def search(
         if source and source not in title.sources:
             return False
         if genre and genre not in title.genres:
+            return False
+        if console in CONSOLES and title.console != console:
             return False
         if state == "pending" and not title.pending:
             return False

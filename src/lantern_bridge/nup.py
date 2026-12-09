@@ -15,6 +15,8 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
+from lantern_bridge.identify import SWITCH_2, console_of
+
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
 MAX_TOC = 64 * 1024 * 1024
 #: The largest meta block read for one package (icons are a few hundred KiB at most).
@@ -59,7 +61,7 @@ class NupInfo:
     @property
     def switch2(self) -> bool:
         """Whether the title id is of a Switch 2 title (its ids start with 04, Switch 1's with 01)."""
-        return self.title_id.startswith("04")
+        return console_of(self.title_id) == SWITCH_2
 
 
 def _text(payload: bytes) -> str:
