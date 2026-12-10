@@ -37,6 +37,10 @@ class Identity:
     version_code: int
     name: str
     format: str
+    version_name: str | None = None
+    #: The tokens a device must provide to use the package (`sd-launcher` for a NUP) and the versions it holds.
+    requires: tuple[str, ...] = ()
+    includes: tuple[tuple[str, int], ...] = ()
 
     @property
     def priority(self) -> int:
