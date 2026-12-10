@@ -482,21 +482,25 @@ fastapi = [
 
 [package.metadata]
 requires-dist = [
+    { name = "backports-zstd", marker = "python_full_version < '3.14' and extra == 'zstd'", specifier = ">=1.0" },
     { name = "cryptography", marker = "extra == 'crypto'", specifier = ">=42" },
     { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.110" },
     { name = "flask", marker = "extra == 'flask'", specifier = ">=3.0" },
     { name = "httpx", marker = "extra == 'httpx'", specifier = ">=0.27" },
+    { name = "keyring", marker = "extra == 'keyring'", specifier = ">=25" },
     { name = "zeroconf", marker = "extra == 'dnssd'", specifier = ">=0.132" },
 ]
-provides-extras = ["crypto", "dnssd", "fastapi", "flask", "httpx"]
+provides-extras = ["crypto", "dnssd", "fastapi", "flask", "httpx", "keyring", "zstd"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "backports-zstd", marker = "python_full_version < '3.14'", specifier = ">=1.0" },
     { name = "cryptography", specifier = ">=42" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "flask", specifier = ">=3.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.23" },
+    { name = "keyring", specifier = ">=25" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6" },

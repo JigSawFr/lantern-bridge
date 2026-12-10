@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 """Read what a ``.nup`` file says of itself (the NX Package format, version 1 draft).
 
-A NUP holds the *decrypted* ExeFS and RomFS of a Switch or Switch 2 dump, for emulators. No console installs it
-and the Lantern catalogue has no format for it, so the bridge never serves one: it only recognises the file and
-shows its metadata in the pages. Only the superblock, the table of contents and the small meta blocks are read
-(never the blob region), each bounds-checked against the file size; the file name is a label, never a path.
+A NUP holds the *decrypted* ExeFS and RomFS of a Switch or Switch 2 dump. No console installs it: a launcher on
+the SD card runs it, so the bridge serves it as an app of format ``nup`` that needs ``sd-launcher`` (SPEC.md
+Annex A.1), its identity taken from the file itself, never from its name. Only the superblock, the table of contents
+and the small meta blocks are read (never the blob region), each bounds-checked against the file size; the file
+name is a label, never a path.
 """
 
 from __future__ import annotations
@@ -13,9 +14,9 @@ from __future__ import annotations
 import hashlib
 import struct
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from lantern_bridge.identify import SWITCH_2, console_of
+from lantern_bridge.identify import SWITCH_2, Identity, console_of, identify
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
 MAX_TOC = 64 * 1024 * 1024
@@ -137,3 +138,75 @@ def read_nup(path: Path) -> NupInfo:
             display_version=_text(meta.get(_DISPLAY_VERSION, b"")),
             publisher=_text(meta.get(_PUBLISHER, b"")),
         )
+
+
+#: A server gives every app of format `nup` this token (SPEC.md L-A.1-1).
+REQUIRES = "sd-launcher"
+#: At most this many versions in `includes` (SPEC.md § 6.1).
+INCLUDES_MAX = 16
+#: The longest `version_name` a sheet allows.
+VERSION_NAME_MAX = 64
+_BASE_MASK = ~0xFFF
+_IDENTITIES: dict[tuple[str, int, int], Identity | None] = {}
+_CACHE_MAX = 20000
+
+
+def _app_id(package: NupPackage) -> str:
+    """The id the catalogue gives a package: a base's own, an update's `…800`, an add-on's own."""
+    value = int(package.title_id, 16)
+    if package.kind == "update":
+        return f"{(value & _BASE_MASK) | 0x800:016X}"
+    return package.title_id
+
+
+def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
+    """The catalogue entry of a NUP (SPEC.md Annex A.1): the base's identity, else the update's, else the add-on's.
+
+    The other packages the file holds go to `includes` (at most 16), so that a client does not offer the platform's
+    update over a base that has it merged in; a NUP of an update alone is an app of type `update`.
+    """
+    primary = next((p for p in info.packages if p.kind == "base"), info.packages[0])
+    app_id = _app_id(primary)
+    value = int(app_id, 16)
+    kind = {"base": "base", "update": "update"}.get(primary.kind, "dlc")
+    title_id = {"base": app_id, "update": f"{value & _BASE_MASK:016X}"}.get(
+        primary.kind, f"{(value & _BASE_MASK) - 0x1000:016X}"
+    )
+    held: list[tuple[str, int]] = []
+    for package in info.packages:
+        entry = (_app_id(package), package.version)
+        if package is not primary and entry != (app_id, primary.version) and entry not in held:
+            held.append(entry)
+    return Identity(
+        app_id=app_id,
+        title_id=title_id,
+        type=kind,
+        version_code=primary.version,
+        name=info.name or name_fallback or app_id,
+        format="nup",
+        version_name=info.display_version[:VERSION_NAME_MAX] or None,
+        requires=(REQUIRES,),
+        includes=tuple(held[:INCLUDES_MAX]),
+    )
+
+
+def identify_row(root: Path | None, path: str, size: int, mtime_ns: int) -> Identity | None:
+    """What a file of a folder is: the name's answer, or for a ``.nup`` what the file says of itself.
+
+    A ``.nup`` that is not complete or valid (a copy in progress, a broken file) is nothing yet: it is not hashed
+    nor offered, and the pages say why. The answer is kept for as long as the size and the date stay the same.
+    """
+    found = identify(path)
+    if found is not None or root is None or not path.lower().endswith(".nup"):
+        return found
+    key = (str(root / path), size, mtime_ns)
+    if key in _IDENTITIES:
+        return _IDENTITIES[key]
+    try:
+        value: Identity | None = identity_of(read_nup(root / path), PurePosixPath(path).stem)
+    except (NupError, OSError):
+        value = None
+    if len(_IDENTITIES) >= _CACHE_MAX:
+        _IDENTITIES.clear()
+    _IDENTITIES[key] = value
+    return value

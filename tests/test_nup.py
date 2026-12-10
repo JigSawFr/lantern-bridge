@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""The NUP files: recognised and described (never served, never hashed)."""
+"""The NUP files: recognised, described and identified by what they say of themselves."""
 
 from __future__ import annotations
 
@@ -116,10 +116,49 @@ def test_a_huge_table_of_contents_is_not_read(tmp_path: Path) -> None:
         read_nup(file)
 
 
-def test_the_scan_sets_nups_aside_from_the_packages(tmp_path: Path) -> None:
+def test_the_scan_lists_nups_and_keeps_the_valid_ones(tmp_path: Path) -> None:
     (tmp_path / "Game [0100AAAA00000000][v0].nsp").write_bytes(b"x")
     (tmp_path / "Other.NUP").write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)]))
     nups: list[tuple[str, int, int]] = []
     found = [e.path for e in scan_packages(tmp_path, None, nups)]
-    assert found == ["Game [0100AAAA00000000][v0].nsp"]
+    assert found == ["Game [0100AAAA00000000][v0].nsp", "Other.NUP"]
     assert [n[0] for n in nups] == ["Other.NUP"]
+
+
+def test_the_identity_of_a_nup_comes_from_the_file(tmp_path: Path) -> None:
+    from lantern_bridge.nup import identify_row
+
+    path = tmp_path / "whatever.nup"
+    path.write_bytes(
+        make_nup([(0x0100AAAA00000800, 1, 0x20000), (0x0100AAAA00000000, 0, 0x10000), (0x0100AAAA00001001, 2, 0)])
+    )
+    stat = path.stat()
+    found = identify_row(tmp_path, "whatever.nup", stat.st_size, stat.st_mtime_ns)
+    assert found is not None
+    assert (found.format, found.type, found.app_id, found.title_id, found.version_code) == (
+        "nup",
+        "base",
+        "0100AAAA00000000",
+        "0100AAAA00000000",
+        0x10000,
+    )
+    assert found.requires == ("sd-launcher",) and found.name == "Test Game"
+    assert found.includes == (("0100AAAA00000800", 0x20000), ("0100AAAA00001001", 0))
+    assert identify_row(None, "whatever.nup", stat.st_size, stat.st_mtime_ns) is None  # no folder to read it from
+
+
+def test_an_addon_alone_is_a_dlc_and_includes_are_capped(tmp_path: Path) -> None:
+    from lantern_bridge.nup import INCLUDES_MAX, identify_row
+
+    path = tmp_path / "a.nup"
+    path.write_bytes(make_nup([(0x0100AAAA00002001, 2, 0)]))
+    stat = path.stat()
+    dlc = identify_row(tmp_path, "a.nup", stat.st_size, stat.st_mtime_ns)
+    assert dlc is not None and (dlc.type, dlc.app_id, dlc.title_id) == ("dlc", "0100AAAA00002001", "0100AAAA00001000")
+    many = tmp_path / "m.nup"
+    many.write_bytes(
+        make_nup([(0x0100AAAA00000000, 0, 0)] + [(0x0100AAAA00001001 + 0x1000 * n, 2, 0) for n in range(20)])
+    )
+    stat = many.stat()
+    found = identify_row(tmp_path, "m.nup", stat.st_size, stat.st_mtime_ns)
+    assert found is not None and len(found.includes) == INCLUDES_MAX

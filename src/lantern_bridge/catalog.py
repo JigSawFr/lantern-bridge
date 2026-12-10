@@ -18,8 +18,9 @@ from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
 
-from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of, identify
+from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
+from lantern_bridge.nup import identify_row
 
 TYPES = ("base", "update", "dlc")
 #: The consoles the library can be narrowed to (see `identify.console_of`).
@@ -237,7 +238,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
     titles: dict[str, TitleInfo] = {}
     bases: dict[str, str] = {}
     for row in index.rows():
-        identity = identify(row.path)
+        identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns)
         if identity is None:  # the scan keeps only what the names identify; a leftover row is ignored
             continue
         title = titles.setdefault(identity.title_id, TitleInfo(identity.title_id, identity.name))

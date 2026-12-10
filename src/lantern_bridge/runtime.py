@@ -25,11 +25,10 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
 from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
-from lantern_bridge.identify import identify
 from lantern_bridge.library import Projection
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
-from lantern_bridge.nup import NupError, NupInfo, read_nup
+from lantern_bridge.nup import NupError, NupInfo, identify_row, read_nup
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
@@ -78,7 +77,7 @@ class Stats:
     timings: dict[tuple[str, str], tuple[float, float]] = field(default_factory=dict)
     #: source -> the packages of a folder its names do not identify, as (path, size) (the last scan)
     ignored: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
-    #: source -> the ``.nup`` files of a folder (never served, only listed): (path, size, what they say or the reason
+    #: source -> the ``.nup`` files of a folder (served when valid): (path, size, what they say or the reason
     #: they are not valid), from the last scan
     nups: dict[str, list[tuple[str, int, NupInfo | str]]] = field(default_factory=dict)
     #: The last changes the scans found, newest first: (unix time, source, "added|changed|removed", path)
@@ -283,6 +282,8 @@ class Runtime:
 
     def _nup(self, source: str, root: Path, path: str, size: int, mtime_ns: int) -> NupInfo | str:
         """What a ``.nup`` file says, read once per version of the file (its header only, never the blobs)."""
+        if path.lower().endswith(".001"):
+            return "split into parts: the bridge does not assemble them, an unsplit NUP is served"
         key = (source, path)
         cached = self._nup_cache.get(key)
         if cached is not None and cached[0] == (size, mtime_ns):
@@ -386,7 +387,7 @@ class Runtime:
         rows = [r for r in self.index.rows(source) if r.path != path]
         entries = []
         for row in rows:
-            identity = identify(row.path)
+            identity = identify_row(self.roots.get(source), row.path, row.size, row.mtime_ns)
             entries.append(Entry(row.path, row.size, row.mtime_ns, identity.priority if identity else 0))
         self.index.sync(source, entries)
         self.browser.forget()

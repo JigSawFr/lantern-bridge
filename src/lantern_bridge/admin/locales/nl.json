@@ -685,7 +685,7 @@
  "Your password is managed by your single sign-on.": "Uw wachtwoord wordt beheerd door uw single sign-on.",
  "Sign-in refused": "Aanmelden geweigerd",
  "NUP files": "NUP-bestanden",
- "Decrypted dumps for emulators. No console installs them and Lantern has no format for them, so the bridge only lists them here and never serves them. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Ontsleutelde dumps voor emulators. Geen console installeert ze en Lantern heeft er geen formaat voor: de bridge toont ze alleen hier en serveert ze nooit. De console wordt afgeleid uit de titel-id (01… Switch 1, 04… Switch 2).",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Ontsleutelde dumps voor een launcher op de SD-kaart van de console. Een volledige, geldige NUP wordt geserveerd als app met formaat nup (de client plaatst hem, er wordt niets geïnstalleerd); een NUP in delen wordt alleen getoond. De console wordt afgeleid uit de titel-id (01… Switch 1, 04… Switch 2).",
  "All consoles": "Alle consoles",
  "Console": "Console",
  "Contents": "Inhoud",

@@ -182,22 +182,59 @@ def test_a_package_the_name_does_not_identify_is_listed_as_ignored(tmp_path: Pat
     assert _client(tmp_path).get("/admin/library/ignored").status_code == 303  # signed out: sent to the login
 
 
-def test_a_nup_is_listed_with_its_console_and_never_served(tmp_path: Path) -> None:
+def test_a_nup_is_served_as_an_app_that_needs_a_launcher(tmp_path: Path) -> None:
     from test_nup import make_nup
 
     client = _admin(_client(tmp_path, sources=True))
     games = tmp_path / "games"
-    (games / "Two.nup").write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)], name="Moon Garden"))
-    (games / "One.nup").write_bytes(make_nup([(0x0100BBBB00000000, 0, 0)], name="Sun Garden"))
+    # the name says nothing: the file does (a base with its update merged in, then an update alone)
+    (games / "Two.nup").write_bytes(
+        make_nup([(0x0400AAAA00000000, 0, 0x10000), (0x0400AAAA00000800, 1, 0x20000)], name="Moon Garden")
+    )
+    (games / "One.nup").write_bytes(make_nup([(0x0100BBBB00000800, 1, 0x30000)], name="Sun Garden"))
     (games / "Broken.nup").write_bytes(b"not a nup")
+    (games / "Split.nup.001").write_bytes(make_nup([(0x0100CCCC00000000, 0, 0)]))
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     runtime.cycle(batch=5)
-    assert "3 NUP files" in client.get("/admin/library").text
+    assert "4 NUP files" in client.get("/admin/library").text
     page = client.get("/admin/library/nup").text
     assert "Moon Garden" in page and "Switch 2" in page and "Sun Garden" in page and "Switch 1" in page
-    assert "Not a valid NUP file" in page
-    assert runtime.index.hashed() == []  # never hashed, so never an app
+    assert "Not a valid NUP file" in page and "split into parts" in page
+    assert len(runtime.index.hashed()) == 2  # the two valid ones, not the broken file nor the parts
+    apps = {a.name: a for a in runtime.projection.library.apps()}
+    moon, sun = apps["Moon Garden"], apps["Sun Garden"]
+    assert (moon.format, moon.requires, moon.type, moon.app_id, moon.title_id, moon.version_code) == (
+        "nup",
+        ["sd-launcher"],
+        "base",
+        "0400AAAA00000000",
+        "0400AAAA00000000",
+        0x10000,
+    )
+    assert moon.version_name == "1.0.0"
+    assert [(i.app_id, i.version_code) for i in moon.includes or []] == [("0400AAAA00000800", 0x20000)]
+    assert (sun.type, sun.app_id, sun.title_id, sun.includes) == (
+        "update",
+        "0100BBBB00000800",
+        "0100BBBB00000000",
+        None,
+    )
     assert _client(tmp_path).get("/admin/library/nup").status_code == 303
+
+
+def test_a_nup_still_being_copied_is_not_hashed_until_it_is_complete(tmp_path: Path) -> None:
+    from test_nup import make_nup
+
+    client = _admin(_client(tmp_path, sources=True))
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    data = make_nup([(0x0100AAAA00000000, 0, 0)])
+    file = tmp_path / "games" / "Copy.nup"
+    file.write_bytes(data[:-3])
+    runtime.cycle(batch=5)
+    assert runtime.index.hashed() == [] and list(runtime.projection.library.apps()) == []
+    file.write_bytes(data)
+    runtime.cycle(batch=5)
+    assert [a.format for a in runtime.projection.library.apps()] == ["nup"]
 
 
 def test_duplicates_and_orphans_are_pointed_out(tmp_path: Path) -> None:
